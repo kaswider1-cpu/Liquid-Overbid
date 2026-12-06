@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05030c">
+<title>LIQUID OVERBID</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* ============================================================
+   ROOT & THEME VARIABLES
+============================================================ */
+:root{
+  --cyan:#00e5ff;
+  --violet:#8b5cf6;
+  --magenta:#ff2d95;
+  --gold:#ffcc33;
+  --green:#2dffa8;
+  --red:#ff3b5c;
+  --bg-base:#05030c;
+  --txt:#eef2ff;
+  --muted:#8b93b8;
+  --glass-bg:linear-gradient(160deg,rgba(255,255,255,.08),rgba(255,255,255,.01) 60%);
+  --glass-brd:rgba(255,255,255,.12);
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+  --neon-glow: 0 0 20px rgba(0,229,255,.4), 0 0 40px rgba(139,92,246,.3);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg-base)}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--txt);
+  -webkit-user-select:none;user-select:none;
+  overscroll-behavior:none;
+  touch-action:manipulation;
+}
+button{font-family:inherit;border:none;background:none;color:inherit;cursor:pointer;outline:none}
+input{font-family:inherit}
+
+/* ============================================================
+   BACKGROUND & PARTICLES
+============================================================ */
+#bg{position:fixed;inset:0;z-index:0;overflow:hidden;
+  background:radial-gradient(ellipse 120% 80% at 50% -10%,#1a0b33 0%,#0d0620 40%,var(--bg-base) 100%);}
+.blob{position:absolute;border-radius:50%;will-change:transform;pointer-events:none;filter:blur(10px);}
+.b1{width:75vmax;height:75vmax;left:-30vmax;top:-30vmax;background:radial-gradient(circle,var(--violet) 0%,transparent 60%);opacity:.6;animation:drift1 26s ease-in-out infinite}
+.b2{width:65vmax;height:65vmax;right:-28vmax;top:18%;background:radial-gradient(circle,var(--magenta) 0%,transparent 60%);opacity:.45;animation:drift2 32s ease-in-out infinite}
+.b3{width:85vmax;height:85vmax;left:-20vmax;bottom:-40vmax;background:radial-gradient(circle,var(--cyan) 0%,transparent 60%);opacity:.35;animation:drift3 29s ease-in-out infinite}
+.b4{width:50vmax;height:50vmax;right:-10vmax;bottom:-10vmax;background:radial-gradient(circle,var(--gold) 0%,transparent 60%);opacity:.25;animation:drift4 36s ease-in-out infinite}
+@keyframes drift1{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(7vmax,6vmax) scale(1.18)}}
+@keyframes drift2{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-6vmax,9vmax) scale(1.12)}}
+@keyframes drift3{0%,100%{transform:translate(0,0) scale(1.05)}50%{transform:translate(8vmax,-7vmax) scale(1.22)}}
+@keyframes drift4{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(-9vmax,-4vmax) scale(1.15)}}
+.grid-overlay{
+  position:absolute;inset:0;pointer-events:none;opacity:.04;
+  background-image:linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px),linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px);
+  background-size: 30px 30px;
+  mask-image: radial-gradient(circle at center, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 80%);
+}
+.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 30%,rgba(3,2,10,.75) 100%)}
+
+/* ============================================================
+   GLASSMORPHISM & NEON
+============================================================ */
+.glass{
+  position:relative;
+  background:var(--glass-bg);
+  border:1px solid var(--glass-brd);
+  border-radius:24px;
+  backdrop-filter:blur(24px) saturate(180%);
+  -webkit-backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:0 12px 40px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.1);
+  overflow:hidden;
+}
+.glass::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.1) 0%,transparent 40%,rgba(0,0,0,.05) 100%);
+  mix-blend-mode:overlay;
+}
+
+/* ============================================================
+   LAYOUT
+============================================================ */
+.app{position:relative;z-index:1;height:100dvh;height:100vh;max-width:500px;margin:0 auto;overflow:hidden;}
+.screen{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  padding:calc(10px + var(--safe-top)) 14px calc(14px + var(--safe-bot));
+  opacity:0;pointer-events:none;transform:translateY(14px);
+  transition:opacity .4s cubic-bezier(.2,.8,.2,1), transform .4s cubic-bezier(.2,.8,.2,1);
+}
+.screen.active{opacity:1;pointer-events:auto;transform:none}
+#screen-lobby{overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+#screen-lobby::-webkit-scrollbar{display:none}
+
+/* ============================================================
+   TOPBAR & HUD
+============================================================ */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;margin-bottom:16px;position:relative;z-index:2;}
+.logo-block{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.logo{
+  font-weight:900;font-size:14px;letter-spacing:2px;line-height:1.1;
+  background:linear-gradient(95deg,var(--cyan),var(--violet) 45%,var(--magenta));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  text-transform:uppercase;text-shadow:var(--neon-glow);white-space:nowrap;
+}
+.logo small{font-size:8px;letter-spacing:3.5px;color:#6b7398;font-weight:700;display:block;}
+.hud{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.hud-item{
+  display:flex;flex-direction:column;align-items:flex-end;gap:1px;
+  padding:6px 10px;border-radius:14px;
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(255,255,255,.1);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+.hud-label{font-size:7px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.hud-value{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:.3px;line-height:1.1}
+.hud-value.gold{color:var(--gold);text-shadow:0 0 12px var(--gold)}
+.hud-value.cyan{color:var(--cyan);text-shadow:0 0 12px var(--cyan)}
+.donate-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:8px 11px;border-radius:14px;
+  font-size:11px;font-weight:900;letter-spacing:.4px;text-transform:uppercase;
+  color:#fff;white-space:nowrap;flex-shrink:0;
+  background:linear-gradient(135deg,rgba(255,204,51,.22),rgba(255,45,149,.22));
+  border:1px solid rgba(255,204,51,.45);
+  box-shadow:0 0 18px rgba(255,204,51,.2), inset 0 1px 0 rgba(255,255,255,.25);
+  transition:transform .15s ease, box-shadow .2s;
+}
+.donate-pill:active{transform:scale(.94);box-shadow:0 0 24px rgba(255,204,51,.35)}
+
+/* ============================================================
+   BUTTONS
+============================================================ */
+.btn-primary{
+  position:relative;width:100%;padding:18px;border-radius:20px;
+  font-size:15px;font-weight:900;letter-spacing:.8px;text-transform:uppercase;
+  color:#08030f;overflow:hidden;
+  background:linear-gradient(100deg,var(--cyan),var(--violet) 50%,var(--magenta));
+  box-shadow:0 8px 30px rgba(124,92,255,.5), 0 2px 10px rgba(0,229,255,.4), inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .15s ease,box-shadow .2s,filter .2s;
+}
+.btn-primary::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+  background:linear-gradient(180deg,rgba(255,255,255,.4),transparent 55%);
+  mix-blend-mode:overlay;pointer-events:none;
+}
+.btn-primary:active{transform:scale(.96);box-shadow:0 4px 15px rgba(124,92,255,.5);}
+.btn-primary:disabled{background:rgba(255,255,255,.06);color:#5b6488;box-shadow:none;border:1px solid rgba(255,255,255,.1);filter:none;cursor:not-allowed;}
+.btn-ghost{
+  width:100%;padding:15px;border-radius:18px;font-size:13px;font-weight:800;letter-spacing:.5px;
+  color:var(--cyan);background:rgba(0,229,255,.08);border:1px solid rgba(0,229,255,.3);
+  transition:transform .15s ease,background .2s;
+}
+.btn-ghost:active{transform:scale(.97);background:rgba(0,229,255,.15)}
+.btn-star{
+  position:relative;padding:14px;border-radius:18px;font-size:14px;font-weight:800;letter-spacing:.5px;
+  color:#fff;background:linear-gradient(135deg, rgba(255,45,149,.2), rgba(139,92,246,.2));
+  border:1px solid rgba(255,45,149,.4);box-shadow:0 4px 20px rgba(255,45,149,.2), inset 0 1px 0 rgba(255,255,255,.2);
+  transition:transform .15s ease,box-shadow .2s;display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-star:active{transform:scale(.97);box-shadow:0 2px 10px rgba(255,45,149,.3)}
+
+/* ============================================================
+   LOBBY
+============================================================ */
+.lobby-body{display:flex;flex-direction:column;gap:14px;padding-bottom:20px;position:relative;z-index:1}
+.hero{padding:26px 22px 24px;text-align:center;position:relative;overflow:hidden;}
+.hero::before{content:"";position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:conic-gradient(from 0deg, transparent, rgba(139,92,246,.1), transparent, rgba(0,229,255,.1), transparent);animation:rotate 10s linear infinite;pointer-events:none;}
+@keyframes rotate{100%{transform:rotate(360deg)}}
+.hero h1{
+  margin:0;font-size:clamp(32px,10vw,48px);font-weight:900;line-height:.95;letter-spacing:-1px;
+  text-transform:uppercase;position:relative;z-index:2;
+  background:linear-gradient(115deg,#fff 0%,#a5f3ff 30%,#c4b5fd 55%,#ff9ecb 80%,#fff 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 25px var(--violet));
+}
+.hero h1 em{display:block;font-style:normal;font-size:.65em;letter-spacing:8px;
+  background:linear-gradient(95deg,var(--cyan),var(--magenta));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  margin-top:6px;filter:drop-shadow(0 0 15px var(--cyan))}
+.hero p{margin:16px auto 0;max-width:320px;font-size:13px;line-height:1.6;color:#a3abce;font-weight:500;position:relative;z-index:2;}
+.panel{padding:16px 16px 18px;position:relative;z-index:1;}
+.panel-title{
+  margin:0 0 12px;font-size:10px;font-weight:900;letter-spacing:3px;text-transform:uppercase;
+  color:var(--muted);display:flex;align-items:center;gap:8px;
+}
+.panel-title::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--cyan);box-shadow:0 0 10px var(--cyan)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip{
+  padding:14px 4px;border-radius:16px;font-size:15px;font-weight:900;font-variant-numeric:tabular-nums;
+  color:#c3c9e4;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+  transition:all .2s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.chip.sel{
+  color:#fff;background:linear-gradient(150deg,rgba(0,229,255,.25),rgba(139,92,246,.25));
+  border-color:var(--cyan);box-shadow:0 0 25px rgba(0,229,255,.35), inset 0 0 20px rgba(0,229,255,.15);
+  transform:translateY(-2px);
+}
+.ai-list{display:flex;flex-direction:column;gap:8px}
+.ai-card{
+  display:flex;align-items:center;gap:14px;text-align:left;
+  padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);transition:all .2s ease;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.ai-card.sel{
+  background:linear-gradient(120deg,rgba(255,45,149,.15),rgba(139,92,246,.2));
+  border-color:rgba(255,45,149,.6);box-shadow:0 0 25px rgba(255,45,149,.3), inset 0 0 25px rgba(255,45,149,.1);
+}
+.ai-ava{
+  width:44px;height:44px;flex-shrink:0;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);
+}
+.ai-meta{min-width:0;flex:1}
+.ai-name{font-size:14px;font-weight:900;letter-spacing:.2px}
+.ai-desc{font-size:11px;color:#8992b8;margin-top:3px;font-weight:500;line-height:1.3}
+
+/* ============================================================
+   GAME SCREEN
+============================================================ */
+#screen-game{gap:12px}
+.game-topbar{margin-bottom:4px}
+.icon-btn{
+  width:40px;height:40px;flex-shrink:0;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;color:#b9c0dd;
+  background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  transition:transform .15s ease,background .2s;box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+.icon-btn:active{transform:scale(.92);background:rgba(255,255,255,.15)}
+
+.pcard{
+  display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:20px;flex-shrink:0;
+  transition:box-shadow .3s,border-color .3s,background .3s;
+}
+.pcard.active-turn{
+  border-color:var(--cyan);
+  box-shadow:0 0 30px rgba(0,229,255,.25), inset 0 0 25px rgba(0,229,255,.08);
+}
+.pcard.opp.active-turn{
+  border-color:var(--magenta);
+  box-shadow:0 0 30px rgba(255,45,149,.25), inset 0 0 25px rgba(255,45,149,.08);
+}
+.pcard.flash{animation:flashCard .5s ease}
+@keyframes flashCard{0%{transform:scale(1)}35%{transform:scale(1.03)}100%{transform:scale(1)}}
+.p-ava{
+  width:46px;height:46px;flex-shrink:0;border-radius:15px;font-size:22px;
+  display:flex;align-items:center;justify-content:center;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.15);
+}
+.p-ava.you{background:linear-gradient(150deg,rgba(0,229,255,.2),rgba(139,92,246,.2));border-color:var(--cyan)}
+.p-info{flex:1;min-width:0}
+.p-name{font-size:14px;font-weight:900;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.p-bal{font-size:11px;color:#8b93b8;margin-top:2px;font-weight:600;font-variant-numeric:tabular-nums}
+.p-bal b{color:#c9d0ee}
+.p-frozen{
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex-shrink:0;
+  padding:6px 14px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.p-frozen .lbl{font-size:8px;letter-spacing:1.8px;text-transform:uppercase;color:#6f7799;font-weight:800}
+.p-frozen .val{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.4);}
+.pcard.opp .p-frozen .val{color:var(--magenta);text-shadow:0 0 10px rgba(255,45,149,.4);}
+
+/* ---------- STAGE / RING ---------- */
+.stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative;}
+.bid-ring{position:relative;width:min(240px,60vw);aspect-ratio:1;flex-shrink:1;display:flex;align-items:center;justify-content:center;}
+.bid-ring svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.ring-bg{fill:none;stroke:rgba(255,255,255,.06);stroke-width:8}
+.ring-fg{
+  fill:none;stroke:var(--ring-color,var(--cyan));stroke-width:8;stroke-linecap:round;
+  transform:rotate(-90deg);transform-origin:110px 110px;
+  filter:drop-shadow(0 0 12px var(--ring-color,var(--cyan)));
+  transition:stroke .3s ease;
+}
+.bid-ring.thinking .ring-fg{animation:ringPulse 1.5s ease-in-out infinite}
+@keyframes ringPulse{0%,100%{opacity:.4}50%{opacity:1}}
+.bid-center{text-align:center;position:relative;z-index:2;padding:0 10px}
+.bid-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:#7d86ab;font-weight:800;text-shadow:0 2px 4px rgba(0,0,0,.5);}
+.bid-value{
+  font-size:clamp(36px,12vw,54px);font-weight:900;line-height:1.05;letter-spacing:-2px;
+  font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,#b9c6ff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 20px rgba(120,170,255,.6));margin:4px 0 6px;
+}
+.bid-value.pop{animation:numPop .4s cubic-bezier(.2,1.6,.4,1)}
+@keyframes numPop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
+.bid-owner{font-size:10px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);text-shadow:0 0 10px rgba(0,229,255,.5)}
+.bid-owner.opp{color:var(--magenta);text-shadow:0 0 10px rgba(255,45,149,.5)}
+.turn-msg{
+  font-size:12px;font-weight:800;letter-spacing:.5px;color:#a9b2d6;
+  padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+.turn-msg.urgent{color:var(--gold);border-color:rgba(255,204,51,.4);animation:urgentPulse .9s ease-in-out infinite}
+@keyframes urgentPulse{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.02)}}
+.dots::after{content:"";animation:dots 1.2s steps(4,end) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}100%{content:""}}
+
+/* ---------- CONTROLS ---------- */
+.controls{padding:16px 16px 18px;flex-shrink:0;display:flex;flex-direction:column;gap:12px;position:relative;z-index:2;}
+.controls.locked{opacity:.45;filter:saturate(.3);pointer-events:none}
+.preview-row{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#7f88ad;}
+.preview-row b{
+  font-size:22px;font-weight:900;letter-spacing:-.5px;font-variant-numeric:tabular-nums;
+  background:linear-gradient(95deg,var(--cyan),var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 10px rgba(0,229,255,.3));
+}
+input[type=range].bid-slider{
+  -webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:6px;
+  background:linear-gradient(90deg,var(--cyan),var(--violet) 55%,var(--magenta)) 0 0/var(--fill,0%) 100% no-repeat, rgba(255,255,255,.1);
+  outline:none;margin:2px 0;box-shadow:inset 0 1px 3px rgba(0,0,0,.3);
+}
+input[type=range].bid-slider::-webkit-slider-thumb{
+  -webkit-appearance:none;width:28px;height:28px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff,#c9d4ff 55%,var(--violet) 100%);
+  box-shadow:0 0 20px rgba(0,229,255,.9),0 0 6px #fff,0 4px 10px rgba(0,0,0,.6);
+  border:2px solid rgba(255,255,255,.9);transition:transform .15s;
+}
+input[type=range].bid-slider:active::-webkit-slider-thumb{transform:scale(1.15)}
+input[type=range].bid-slider::-moz-range-thumb{
+  width:26px;height:26px;border-radius:50%;border:2px solid #fff;
+  background:radial-gradient(circle at 35% 30%,#fff,var(--violet));box-shadow:0 0 20px rgba(0,229,255,.9);
+}
+.quick-row{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.quick{
+  padding:12px 2px;border-radius:14px;font-size:12px;font-weight:900;letter-spacing:.2px;
+  color:#cfd6f2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  transition:all .15s ease;font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+}
+.quick:active{transform:scale(.93);background:rgba(0,229,255,.2);border-color:var(--cyan);color:#fff}
+.quick.allin{
+  color:#fff;background:linear-gradient(140deg,rgba(255,45,149,.4),rgba(139,92,246,.4));
+  border-color:rgba(255,45,149,.6);box-shadow:0 0 20px rgba(255,45,149,.3), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.action-row{display:grid;grid-template-columns:1fr 1.8fr;gap:10px}
+.btn-pass{
+  padding:16px 4px;border-radius:16px;font-size:13px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;
+  color:#ff8ba4;background:rgba(255,59,92,.1);border:1px solid rgba(255,59,92,.35);
+  transition:transform .15s ease,background .2s;box-shadow:inset 0 1px 0 rgba(255,255,255,.1);
+}
+.btn-pass:active{transform:scale(.96);background:rgba(255,59,92,.25)}
+.btn-bid{
+  position:relative;overflow:hidden;padding:16px 8px;border-radius:16px;
+  font-size:15px;font-weight:900;letter-spacing:.6px;text-transform:uppercase;color:#08030f;
+  background:linear-gradient(100deg,var(--cyan),var(--violet) 55%,var(--magenta));
+  box-shadow:0 6px 25px rgba(124,92,255,.5), inset 0 1px 0 rgba(255,255,255,.6);
+  transition:transform .15s ease,box-shadow .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.btn-bid::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.4),transparent 55%);mix-blend-mode:overlay;}
+.btn-bid:active{transform:scale(.96);box-shadow:0 4px 15px rgba(124,92,255,.5)}
+.btn-bid:disabled{background:rgba(255,255,255,.08);color:#5b6488;box-shadow:none;filter:none;cursor:not-allowed;}
+
+/* ============================================================
+   MODALS
+============================================================ */
+.modal{
+  position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+  padding:22px 18px calc(22px + var(--safe-bot));background:rgba(3,2,10,.7);
+  backdrop-filter:blur(16px) saturate(130%);-webkit-backdrop-filter:blur(16px) saturate(130%);
+  opacity:0;pointer-events:none;transition:opacity .3s ease;
+}
+.modal.open{opacity:1;pointer-events:auto}
+.modal-card{
+  width:100%;max-width:380px;padding:28px 24px 24px;border-radius:28px;
+  transform:scale(.92) translateY(20px);transition:transform .45s cubic-bezier(.2,1.4,.4,1);position:relative;
+}
+.modal.open .modal-card{transform:none}
+.res-title{text-align:center;font-size:clamp(30px,10vw,42px);font-weight:900;letter-spacing:-1px;text-transform:uppercase;line-height:1;margin:0 0 8px;}
+.res-title.win{
+  background:linear-gradient(100deg,var(--green),var(--cyan) 55%,var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 25px rgba(45,255,168,.6));
+}
+.res-title.lose{
+  background:linear-gradient(100deg,var(--red),var(--magenta) 60%,var(--violet));
+  -webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 25px rgba(255,59,92,.6));
+}
+.res-sub{text-align:center;font-size:13px;color:#98a1c6;font-weight:600;margin-bottom:22px;line-height:1.4;}
+.breakdown{display:flex;flex-direction:column;gap:10px;margin-bottom:24px}
+.bd-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.bd-label{font-size:11px;font-weight:800;letter-spacing:.5px;color:#9aa3c8;text-transform:uppercase}
+.bd-val{font-size:18px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.bd-row.loss .bd-val{color:var(--red);text-shadow:0 0 10px rgba(255,59,92,.4)}
+.bd-row.win .bd-val{color:var(--green);text-shadow:0 0 10px rgba(45,255,168,.4)}
+.bd-row.treasury .bd-val{color:var(--gold);text-shadow:0 0 10px rgba(255,204,51,.4)}
+.bd-row.win{border-color:rgba(45,255,168,.3);background:rgba(45,255,168,.08)}
+.bd-row.treasury{border-color:rgba(255,204,51,.3);background:rgba(255,204,51,.08)}
+.bd-detail{text-align:right;font-size:10px;color:#7f88ad;font-weight:700;letter-spacing:.5px;margin:-6px 4px 0;font-variant-numeric:tabular-nums;}
+.result-actions{display:flex;flex-direction:column;gap:10px}
+.result-actions .btn-ghost{color:#c3c9e4;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.15)}
+
+/* Souvenirs Modal */
+.souvenir-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px;}
+.souv-card{
+  padding:16px 12px;border-radius:18px;text-align:center;background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.1);transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:8px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+}
+.souv-card.active{
+  background:linear-gradient(135deg,rgba(255,204,51,.15),rgba(255,45,149,.15));
+  border-color:var(--gold);box-shadow:0 0 20px rgba(255,204,51,.2), inset 0 0 15px rgba(255,204,51,.1);
+}
+.souv-icon{font-size:32px;filter:drop-shadow(0 4px 8px rgba(0,0,0,.4));}
+.souv-name{font-size:12px;font-weight:800;}
+.souv-price{font-size:11px;font-weight:800;color:var(--gold);background:rgba(255,204,51,.15);padding:4px 10px;border-radius:10px;display:flex;align-items:center;gap:4px;}
+.souv-btn{margin-top:4px;width:100%;padding:8px;border-radius:10px;font-size:11px;font-weight:800;background:rgba(255,255,255,.1);color:#fff;transition:background .2s;}
+.souv-btn:active{background:rgba(255,255,255,.2)}
+.souv-card.active .souv-btn{background:rgba(45,255,168,.2);color:var(--green);pointer-events:none;}
+
+/* ============================================================
+   FX & OVERLAYS
+============================================================ */
+#fx-container{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden;}
+.fx-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.8), transparent 60%);opacity:0;mix-blend-mode:overlay;}
+.fx-flash.trigger{animation:flashAnim .4s ease-out forwards;}
+@keyframes flashAnim{0%{opacity:0;transform:scale(1)}20%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1.2)}}
+
+.toast{
+  position:fixed;left:50%;bottom:calc(30px + var(--safe-bot));z-index:120;transform:translate(-50%,24px);
+  padding:14px 24px;border-radius:16px;font-size:13px;font-weight:700;letter-spacing:.2px;color:#fff;
+  white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;background:rgba(20,14,40,.95);
+  border:1px solid var(--cyan);box-shadow:0 10px 40px rgba(0,0,0,.6), 0 0 30px rgba(0,229,255,.2);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);opacity:0;pointer-events:none;
+  transition:opacity .3s,transform .3s cubic-bezier(.2,1.3,.4,1);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.float-gain{
+  position:fixed;z-index:110;pointer-events:none;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;
+  color:var(--green);text-shadow:0 0 20px rgba(45,255,168,.9);animation:floatUp 1.3s cubic-bezier(.2,.8,.3,1) forwards;
+}
+.float-gain.neg{color:var(--red);text-shadow:0 0 20px rgba(255,59,92,.9)}
+@keyframes floatUp{0%{opacity:0;transform:translate(-50%,10px) scale(.7)}20%{opacity:1;transform:translate(-50%,-10px) scale(1.1)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+
+/* ============================================================
+   RESPONSIVE
+============================================================ */
+@media (max-height:720px){
+  .bid-ring{width:min(200px,50vw)}
+  .bid-value{font-size:clamp(32px,10vw,44px)}
+  .stage{gap:8px}
+  .controls{gap:10px;padding:12px 14px 14px}
+  .quick{padding:10px 2px;font-size:11px}
+  .btn-bid,.btn-pass{padding:14px 6px}
+  .pcard{padding:10px 14px}
+  .p-ava{width:40px;height:40px;font-size:20px}
+  .hero{padding:20px 16px 18px}
+  .hero p{display:none}
+}
+@media (max-height:620px){
+  .bid-ring{width:min(160px,42vw)}
+  .bid-value{font-size:clamp(28px,9vw,38px)}
+  .bid-label{font-size:8px}
+  .hero h1{font-size:clamp(26px,8vw,36px)}
+  .panel{padding:12px}
+  .lobby-body{gap:10px}
+}
+</style>
+</head>
+<body>
+
+<div id="bg">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+  <div class="blob b4"></div>
+  <div class="grid-overlay"></div>
+  <div class="vignette"></div>
+</div>
+
+<div id="fx-container">
+  <div class="fx-flash" id="fxFlash"></div>
+</div>
+
+<div class="app">
+  <!-- LOBBY -->
+  <section id="screen-lobby" class="screen active">
+    <div class="topbar">
+      <div class="logo-block">
+        <div class="logo">LIQUID OVERBID<small>AUCTION ARENA</small></div>
+      </div>
+      <div class="hud">
+        <button class="donate-pill" id="openDonateBtn" type="button">⭐ Донат</button>
+        <div class="hud-item">
+          <span class="hud-label">Баланс</span>
+          <span class="hud-value cyan" id="lobbyBalance">1 000</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Казна</span>
+          <span class="hud-value gold" id="lobbyTreasury">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="lobby-body">
+      <div class="hero glass">
+        <h1>LIQUID<em>OVERBID</em></h1>
+        <p>Психологический аукцион на выбывание. Перебивай соперника — или потеряй всё, что поставил.</p>
+      </div>
+
+      <div class="panel glass">
+        <h2 class="panel-title">Стартовый стол</h2>
+        <div class="chips" id="tableChips">
+          <button class="chip" data-ts="50">50</button>
+          <button class="chip" data-ts="100">100</button>
+          <button class="chip" data-ts="250">250</button>
+          <button class="chip" data-ts="500">500</button>
+        </div>
+      </div>
+
+      <div class="panel glass">
+        <h2 class="panel-title">Соперник</h2>
+        <div class="ai-list" id="aiList">
+          <button class="ai-card" data-ai="cautious">
+            <div class="ai-ava">🛡️</div>
+            <div class="ai-meta">
+              <div class="ai-name">Осторожный тактик</div>
+              <div class="ai-desc">Малые шаги, рано сдаётся</div>
+            </div>
+          </button>
+          <button class="ai-card" data-ai="aggressive">
+            <div class="ai-ava">🔥</div>
+            <div class="ai-meta">
+              <div class="ai-name">Агрессивный хайроллер</div>
+              <div class="ai-desc">Давит крупными ставками</div>
+            </div>
+          </button>
+          <button class="ai-card" data-ai="maniac">
+            <div class="ai-ava">💀</div>
+            <div class="ai-meta">
+              <div class="ai-name">Безумный ва-банк</div>
+              <div class="ai-desc">Может уйти в олл-ин в любой момент</div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="startBtn">Начать раунд</button>
+      <button class="btn-star" id="openSouvenirsBtn" style="margin-top:4px;">Сувениры ⭐</button>
+      <button class="btn-ghost" id="topupBtn" style="display:none; margin-top:8px;">Пополнить демо-баланс +500 PTS (Бесплатно)</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section id="screen-game" class="screen">
+    <div class="topbar game-topbar">
+      <button class="icon-btn" id="quitBtn" aria-label="Выйти">←</button>
+      <div class="hud">
+        <button class="donate-pill" id="openDonateBtnGame" type="button">⭐ Донат</button>
+        <div class="hud-item">
+          <span class="hud-label">Баланс</span>
+          <span class="hud-value cyan" id="gameBalance">1 000</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Казна</span>
+          <span class="hud-value gold" id="gameTreasury">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="pcard opp glass" id="oppCard">
+      <div class="p-ava" id="oppAva">🛡️</div>
+      <div class="p-info">
+        <div class="p-name" id="oppName">Осторожный тактик</div>
+        <div class="p-bal">Баланс: <b id="oppBalance">???</b></div>
+      </div>
+      <div class="p-frozen">
+        <span class="lbl">Ставка</span>
+        <span class="val" id="oppFrozen">0</span>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="bid-ring" id="bidRing">
+        <svg viewBox="0 0 220 220">
+          <circle class="ring-bg" cx="110" cy="110" r="98"></circle>
+          <circle class="ring-fg" id="ringFg" cx="110" cy="110" r="98"></circle>
+        </svg>
+        <div class="bid-center">
+          <div class="bid-label">Текущая ставка</div>
+          <div class="bid-value" id="bidValue">100</div>
+          <div class="bid-owner" id="bidOwner">твоя</div>
+        </div>
+      </div>
+      <div class="turn-msg" id="turnMsg">Твой ход</div>
+    </div>
+
+    <div class="pcard you glass" id="myCard">
+      <div class="p-ava you" id="myAva">🧑‍🚀</div>
+      <div class="p-info">
+        <div class="p-name" id="myName">Ты</div>
+        <div class="p-bal">Баланс: <b id="myBalance">1 000</b></div>
+      </div>
+      <div class="p-frozen">
+        <span class="lbl">Ставка</span>
+        <span class="val" id="myFrozen">0</span>
+      </div>
+    </div>
+
+    <div class="controls glass" id="controls">
+      <div class="preview-row">
+        <span>Твоя ставка</span>
+        <b id="previewBid">110 PTS</b>
+      </div>
+      <input type="range" class="bid-slider" id="bidSlider" min="110" max="1000" value="110" step="1">
+      <div class="quick-row">
+        <button class="quick" data-q="15">+15%</button>
+        <button class="quick" data-q="30">+30%</button>
+        <button class="quick" data-q="50">+50%</button>
+        <button class="quick" data-q="x2">×2</button>
+        <button class="quick allin" data-q="allin">ALL-IN</button>
+      </div>
+      <div class="action-row">
+        <button class="btn-pass" id="passBtn">Пас</button>
+        <button class="btn-bid" id="bidBtn">Перебить · 110</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- DONATE MODAL -->
+<div class="modal" id="modal-donate">
+  <div class="modal-card glass" style="max-width:340px;text-align:center;">
+    <div style="font-size:32px;margin-bottom:8px;filter:drop-shadow(0 0 14px rgba(255,204,51,.55));">⭐</div>
+    <h2 class="res-title" style="font-size:24px;margin-bottom:8px;background:linear-gradient(100deg,#fff,var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent;">Задонатить звёзды</h2>
+    <p class="res-sub" style="margin-bottom:18px;">
+      Присылайте звёзды и пишите по донату на <b style="color:var(--cyan);">@wlaqe</b>
+    </p>
+    <div class="result-actions">
+      <a href="https://t.me/wlaqe" target="_blank" rel="noopener" class="btn-primary" style="display:block;text-decoration:none;padding:14px;font-size:13px;">
+        Написать @wlaqe
+      </a>
+      <button class="btn-ghost" id="closeDonateBtn" style="padding:12px;">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT MODAL -->
+<div class="modal" id="modal-result">
+  <div class="modal-card glass">
+    <h2 class="res-title win" id="resTitle">ПОБЕДА</h2>
+    <div class="res-sub" id="resSub">Соперник сдался</div>
+    <div class="breakdown">
+      <div class="bd-row loss">
+        <span class="bd-label">Сгорело у проигравшего</span>
+        <span class="bd-val" id="bdLoss">-0</span>
+      </div>
+      <div class="bd-row win">
+        <span class="bd-label">Забрал победитель</span>
+        <span class="bd-val" id="bdWin">+0</span>
+      </div>
+      <div class="bd-detail" id="bdWinDetail">Возврат 0 + трофей 0</div>
+      <div class="bd-row treasury">
+        <span class="bd-label">В казну организатора</span>
+        <span class="bd-val" id="bdTreasury">+0</span>
+      </div>
+    </div>
+    <div class="result-actions">
+      <button class="btn-primary" id="againBtn">Ещё раунд</button>
+      <button class="btn-ghost" id="lobbyBtn">В лобби</button>
+    </div>
+  </div>
+</div>
+
+<!-- SOUVENIRS MODAL -->
+<div class="modal" id="modal-souvenirs">
+  <div class="modal-card glass">
+    <h2 class="res-title win" style="font-size:26px;margin-bottom:16px;">Сувениры ⭐</h2>
+    <div class="res-sub" style="margin-bottom:18px;">Выбери уникальную тему для профиля. (Тестовый режим: звёзды списываются виртуально)</div>
+    <div class="souvenir-grid" id="souvenirGrid"></div>
+    <button class="btn-ghost" id="closeSouvenirsBtn" style="color:#fff;background:rgba(255,255,255,.1);">Закрыть</button>
+    <div style="text-align:center;margin-top:12px;font-size:10px;color:var(--muted);">Баланс звёзд: <span id="starBalance">100</span> ⭐</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.prototype.slice.call(document.querySelectorAll(sel));
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const fmt = n => {
+  const neg = n < 0;
+  const s = Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return (neg ? '−' : '') + s;
+};
+const signed = v => v === 0 ? '0' : (v > 0 ? '+' : '−') + fmt(Math.abs(v));
+
+const store = {
+  get(k, d){ try { const v = localStorage.getItem(k); return v === null ? d : v; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, v); } catch(e){} }
+};
+
+/* TELEGRAM INIT */
+let tg = null;
+let playerName = "Ты";
+let playerAva = "🧑‍🚀";
+
+try {
+  tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    tg.ready();
+    tg.expand();
+    if (tg.setHeaderColor) tg.setHeaderColor('#05030c');
+    if (tg.setBackgroundColor) tg.setBackgroundColor('#05030c');
+    if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();
+    
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+      const u = tg.initDataUnsafe.user;
+      playerName = u.first_name || u.username || "Ты";
+      const emojis = ["🦊","🐼","🦁","🐯","🦄","🐺","🦅","🦈","🐉","👾"];
+      playerAva = emojis[u.id % emojis.length];
+    }
+  }
+} catch(e) { console.warn("TG Init Error", e); }
+
+/* AUDIO */
+let actx = null;
+function beep(freq, dur, type, vol){
+  if (state.muted) return;
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    const o = actx.createOscillator();
+    const g = actx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, actx.currentTime);
+    g.gain.setValueAtTime(vol || 0.045, actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    o.stop(actx.currentTime + dur + 0.02);
+  } catch(e){}
+}
+function haptic(type){
+  if (!tg) return;
+  try {
+    const h = tg.HapticFeedback;
+    if (!h) return;
+    if (type === 'light') h.impactOccurred('light');
+    else if (type === 'medium') h.impactOccurred('medium');
+    else if (type === 'heavy') h.impactOccurred('heavy');
+    else if (type === 'success') h.notificationOccurred('success');
+    else if (type === 'error') h.notificationOccurred('error');
+    else if (type === 'warning') h.notificationOccurred('warning');
+  } catch(e){}
+}
+
+/* STATE */
+const LS = { bal:'lo_bal_v1', tre:'lo_tre_v1', mute:'lo_mute_v1', ts:'lo_ts_v1', ai:'lo_ai_v1', souv:'lo_souv_v1', stars:'lo_stars_v1' };
+
+function loadNum(key, def){
+  const raw = store.get(key, null);
+  if (raw === null) return def;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : def;
+}
+
+const state = {
+  balance: loadNum(LS.bal, 1000),
+  treasury: loadNum(LS.tre, 0),
+  muted: store.get(LS.mute, '0') === '1',
+  tableSize: loadNum(LS.ts, 100),
+  aiType: store.get(LS.ai, 'cautious'),
+  souvenir: store.get(LS.souv, 'default'),
+  stars: loadNum(LS.stars, 100)
+};
+if (![50,100,250,500].includes(state.tableSize)) state.tableSize = 100;
+if (!['cautious','aggressive','maniac'].includes(state.aiType)) state.aiType = 'cautious';
+
+function save(){
+  store.set(LS.bal, state.balance);
+  store.set(LS.tre, state.treasury);
+  store.set(LS.mute, state.muted ? '1' : '0');
+  store.set(LS.ts, state.tableSize);
+  store.set(LS.ai, state.aiType);
+  store.set(LS.souv, state.souvenir);
+  store.set(LS.stars, state.stars);
+}
+
+/* SOUVENIRS & THEMES */
+const SOUVENIRS = [
+  { id: 'default', name: 'Неон', price: 0, icon: '⚡', desc: 'Стандартная тема' },
+  { id: 'gold', name: 'Золото', price: 50, icon: '👑', desc: 'Золотой стол и свечение' },
+  { id: 'cyber', name: 'Кибер', price: 100, icon: '🤖', desc: 'Матрица и зеленый неон' },
+  { id: 'magma', name: 'Магма', price: 150, icon: '🌋', desc: 'Красная лава и жар' }
+];
+
+function applyTheme(themeId) {
+  const root = document.documentElement;
+  if (themeId === 'gold') {
+    root.style.setProperty('--cyan', '#ffcc33');
+    root.style.setProperty('--violet', '#ff8c00');
+    root.style.setProperty('--magenta', '#ffaa00');
+  } else if (themeId === 'cyber') {
+    root.style.setProperty('--cyan', '#00ff41');
+    root.style.setProperty('--violet', '#008f11');
+    root.style.setProperty('--magenta', '#00ff41');
+  } else if (themeId === 'magma') {
+    root.style.setProperty('--cyan', '#ff3b5c');
+    root.style.setProperty('--violet', '#ff0000');
+    root.style.setProperty('--magenta', '#ff8c00');
+  } else {
+    root.style.setProperty('--cyan', '#00e5ff');
+    root.style.setProperty('--violet', '#8b5cf6');
+    root.style.setProperty('--magenta', '#ff2d95');
+  }
+}
+
+function renderSouvenirs() {
+  const grid = $('#souvenirGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  $('#starBalance').textContent = state.stars;
+
+  SOUVENIRS.forEach(s => {
+    const isOwned = s.id === state.souvenir;
+    const card = document.createElement('div');
+    card.className = 'souv-card' + (isOwned ? ' active' : '');
+    card.innerHTML = `
+      <div class="souv-icon">${s.icon}</div>
+      <div class="souv-name">${s.name}</div>
+      <div class="souv-price">${s.price === 0 ? 'Бесплатно' : s.price + ' ⭐'}</div>
+      <button class="souv-btn">${isOwned ? 'Активно' : 'Купить'}</button>
+    `;
+    const btn = card.querySelector('.souv-btn');
+    if (!isOwned) {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        if (state.stars >= s.price) {
+          state.stars -= s.price;
+          state.souvenir = s.id;
+          save();
+          applyTheme(s.id);
+          renderSouvenirs();
+          beep(600, 0.1, 'sine', 0.05);
+          setTimeout(() => beep(800, 0.15, 'sine', 0.05), 100);
+          toast('Тема активирована!');
+        } else {
+          toast('Недостаточно звёзд!');
+          haptic('error');
+        }
+      };
+    }
+    grid.appendChild(card);
+  });
+}
+
+/* FX */
+const fxFlash = $('#fxFlash');
+function triggerFlash(colorStr) {
+  if (!fxFlash) return;
+  fxFlash.style.background = `radial-gradient(circle at 50% 50%, ${colorStr}, transparent 60%)`;
+  fxFlash.classList.remove('trigger');
+  void fxFlash.offsetWidth;
+  fxFlash.classList.add('trigger');
+}
+
+function floatGain(amount, el, isLoss) {
+  if (!el || amount === 0) return;
+  const rect = el.getBoundingClientRect();
+  const div = document.createElement('div');
+  div.className = 'float-gain' + (isLoss ? ' neg' : '');
+  div.textContent = (isLoss ? '-' : '+') + fmt(amount);
+  div.style.left = (rect.left + rect.width/2) + 'px';
+  div.style.top = (rect.top - 10) + 'px';
+  document.body.appendChild(div);
+  setTimeout(() => div.remove(), 1400);
+}
+
+/* AI META */
+const AI_META = {
+  cautious:   { name:'Осторожный тактик',      emoji:'🛡️', maxCommit:0.42, push:0.10, passBias:0.50 },
+  aggressive: { name:'Агрессивный хайроллер',   emoji:'🔥', maxCommit:0.78, push:0.32, passBias:0.20 },
+  maniac:     { name:'Безумный ва-банк',        emoji:'💀', maxCommit:0.99, push:0.65, passBias:0.06 },
+};
+
+/* ROUND VARS */
+let R = null;
+const timers = { raf:null, ai:null, resolve:null };
+
+function clearTimers(){
+  if (timers.raf){ cancelAnimationFrame(timers.raf); timers.raf = null; }
+  if (timers.ai){ clearTimeout(timers.ai); timers.ai = null; }
+  if (timers.resolve){ clearTimeout(timers.resolve); timers.resolve = null; }
+}
+
+const RING_R = 98;
+const RING_C = 2 * Math.PI * RING_R;
+
+/* UI FUNCTIONS */
+function showScreen(name){
+  $$('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById('screen-' + name);
+  if (el) el.classList.add('active');
+}
+
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2300);
+}
+
+function renderLobby(){
+  $('#lobbyBalance').textContent = fmt(state.balance);
+  $('#lobbyTreasury').textContent = fmt(state.treasury);
+
+  $$('#tableChips .chip').forEach(b => {
+    b.classList.toggle('sel', Number(b.dataset.ts) === state.tableSize);
+  });
+  $$('#aiList .ai-card').forEach(b => {
+    b.classList.toggle('sel', b.dataset.ai === state.aiType);
+  });
+
+  const canPlay = state.balance >= state.tableSize;
+  const startBtn = $('#startBtn');
+  startBtn.disabled = !canPlay;
+  startBtn.textContent = canPlay
+    ? 'Начать раунд · ' + fmt(state.tableSize) + ' PTS'
+    : 'Недостаточно PTS (нужно ' + fmt(state.tableSize) + ')';
+
+  const needTopup = state.balance < 100 || state.balance < state.tableSize;
+  $('#topupBtn').style.display = needTopup ? 'block' : 'none';
+}
+
+function renderGame(){
+  if (!R) return;
+  const meta = AI_META[R.aiType];
+
+  $('#gameBalance').textContent = fmt(R.playerBalance);
+  $('#gameTreasury').textContent = fmt(state.treasury);
+  
+  $('#myName').textContent = playerName;
+  $('#myAva').textContent = playerAva;
+
+  $('#myBalance').textContent = fmt(R.playerBalance);
+  $('#myFrozen').textContent = fmt(R.playerFrozen);
+  $('#oppBalance').textContent = '???';
+  $('#oppFrozen').textContent = fmt(R.aiFrozen);
+  $('#oppName').textContent = meta.name;
+  $('#oppAva').textContent = meta.emoji;
+
+  const bv = $('#bidValue');
+  const nv = fmt(R.currentBid);
+  if (bv.textContent !== nv){
+    bv.textContent = nv;
+    bv.classList.remove('pop');
+    void bv.offsetWidth;
+    bv.classList.add('pop');
+  }
+
+  const owner = $('#bidOwner');
+  if (R.currentBidder === 'player'){
+    owner.textContent = 'твоя ставка';
+    owner.classList.remove('opp');
+  } else {
+    owner.textContent = 'ставка соперника';
+    owner.classList.add('opp');
+  }
+
+  const oppActive = R.turn === 'ai' && !R.finished;
+  const myActive = R.turn === 'player' && !R.finished;
+  $('#oppCard').classList.toggle('active-turn', oppActive);
+  $('#myCard').classList.toggle('active-turn', myActive);
+  $('#bidRing').classList.toggle('thinking', oppActive);
+}
+
+function setRingProgress(p){
+  const fg = $('#ringFg');
+  if (!fg) return;
+  const prog = clamp(p, 0, 1);
+  fg.style.strokeDasharray = RING_C + ' ' + RING_C;
+  fg.style.strokeDashoffset = RING_C * (1 - prog);
+
+  let color = 'var(--cyan)';
+  if (prog < 0.55) color = 'var(--gold)';
+  if (prog < 0.25) color = 'var(--red)';
+  fg.style.setProperty('--ring-color', color);
+}
+
+function setControlsEnabled(enabled){
+  const c = $('#controls');
+  if (!enabled) c.classList.add('locked');
+  else c.classList.remove('locked');
+  $('#bidSlider').disabled = !enabled;
+  $('#bidBtn').disabled = !enabled;
+  $$('.quick').forEach(b => b.disabled = !enabled);
+}
+
+function updatePreview(){
+  const slider = $('#bidSlider');
+  const v = Number(slider.value);
+  const min = Number(slider.min);
+  const max = Number(slider.max);
+  $('#previewBid').textContent = fmt(v) + ' PTS';
+  $('#bidBtn').textContent = 'Перебить · ' + fmt(v);
+  const pct = max > min ? ((v - min) / (max - min)) * 100 : 100;
+  slider.style.setProperty('--fill', pct + '%');
+}
+
+function setupBidControls(minBid, maxBid){
+  const slider = $('#bidSlider');
+  slider.min = minBid;
+  slider.max = maxBid;
+  slider.value = minBid;
+  slider.step = 1;
+  updatePreview();
+}
+
+/* CORE LOGIC (SAFE APPLY) */
+function applyBid(who, amount){
+  if (!R || R.finished) return false;
+  const frozen = who === 'player' ? R.playerFrozen : R.aiFrozen;
+  const bal = who === 'player' ? R.playerBalance : R.aiBalance;
+  const delta = amount - frozen;
+  
+  if (delta < 0) return false;
+  if (delta > bal + 1e-9) return false;
+
+  if (who === 'player'){
+    R.playerBalance -= delta;
+    R.playerFrozen = amount;
+    state.balance = R.playerBalance;
+    save();
+  } else {
+    R.aiBalance -= delta;
+    R.aiFrozen = amount;
+  }
+
+  R.currentBid = amount;
+  R.currentBidder = who;
+  R.history.push({ who, amount });
+  return { delta };
+}
+
+function startRound(){
+  const ts = state.tableSize;
+  if (state.balance < ts) return;
+
+  clearTimers();
+
+  const aiStack = Math.max(ts * 3, Math.round(state.balance * (0.88 + Math.random() * 0.34)));
+
+  R = {
+    ts, aiType: state.aiType,
+    playerBalance: state.balance,
+    aiBalance: aiStack,
+    playerFrozen: 0, aiFrozen: 0,
+    currentBid: 0, currentBidder: null,
+    turn: null, finished: false,
+    first: Math.random() < 0.5 ? 'player' : 'ai',
+    history: [], timerDuration: 12,
+  };
+
+  const opener = R.first;
+  applyBid(opener, ts);
+  R.turn = opener === 'player' ? 'ai' : 'player';
+
+  showScreen('game');
+  setRingProgress(1);
+  renderGame();
+
+  const msg = opener === 'player' ? 'Ты открыл стол на ' + fmt(ts) : 'Соперник открыл стол на ' + fmt(ts);
+  toast(msg);
+
+  if (opener === 'ai'){
+    const card = $('#oppCard');
+    card.classList.add('flash');
+    setTimeout(()=>card.classList.remove('flash'), 500);
+  }
+
+  timers.resolve = setTimeout(() => {
+    timers.resolve = null;
+    if (R && !R.finished) beginTurn();
+  }, 550);
+}
+
+function beginTurn(){
+  if (!R || R.finished) return;
+  renderGame();
+
+  if (R.turn === 'player'){
+    const minBid = Math.ceil(R.currentBid * 1.1);
+    const maxBid = R.playerFrozen + R.playerBalance;
+
+    if (minBid > maxBid){
+      setControlsEnabled(false);
+      const tm = $('#turnMsg');
+      tm.textContent = 'Не хватает PTS — только Пас';
+      tm.classList.add('urgent');
+      startTimer(R.timerDuration);
+    } else {
+      setControlsEnabled(true);
+      setupBidControls(minBid, maxBid);
+      const tm = $('#turnMsg');
+      tm.textContent = 'Твой ход — перебей или пасуй';
+      tm.classList.remove('urgent');
+      startTimer(R.timerDuration);
+    }
+    haptic('light');
+  } else {
+    setControlsEnabled(false);
+    const tm = $('#turnMsg');
+    tm.textContent = 'Соперник думает';
+    tm.classList.remove('urgent');
+    tm.classList.add('dots');
+    setRingProgress(1);
+
+    const delay = 850 + Math.random() * 1500;
+    timers.ai = setTimeout(() => { timers.ai = null; aiAct(); }, delay);
+  }
+}
+
+function startTimer(duration){
+  if (timers.raf){ cancelAnimationFrame(timers.raf); timers.raf = null; }
+  const total = duration * 1000;
+  const start = performance.now();
+  let lastWhole = Math.ceil(duration);
+
+  function frame(now){
+    if (!R || R.finished || R.turn !== 'player') return;
+    const elapsed = now - start;
+    const remain = Math.max(0, total - elapsed);
+    setRingProgress(remain / total);
+
+    const whole = Math.ceil(remain / 1000);
+    if (whole !== lastWhole){
+      lastWhole = whole;
+      if (whole <= 3 && whole > 0){
+        beep(900, 0.035, 'square', 0.012);
+        haptic('light');
+      }
+    }
+
+    if (remain <= 0){
+      timers.raf = null;
+      onPlayerTimeout();
+      return;
+    }
+    timers.raf = requestAnimationFrame(frame);
+  }
+  timers.raf = requestAnimationFrame(frame);
+}
+
+function cancelTimer(){
+  if (timers.raf){ cancelAnimationFrame(timers.raf); timers.raf = null; }
+}
+
+function onPlayerTimeout(){
+  if (!R || R.finished) return;
+  beep(150, 0.42, 'sawtooth', 0.05);
+  haptic('error');
+  resolveRound(false, 'timeout');
+}
+
+function doPlayerBid(amount){
+  if (!R || R.finished || R.turn !== 'player') return;
+  cancelTimer();
+  const res = applyBid('player', amount);
+  if (!res) return;
+
+  beep(660, 0.08, 'triangle', 0.05);
+  beep(990, 0.05, 'sine', 0.02);
+  haptic('medium');
+
+  const card = $('#myCard');
+  card.classList.add('flash');
+  setTimeout(()=>card.classList.remove('flash'), 500);
+
+  triggerFlash('rgba(0, 229, 255, 0.4)');
+  floatGain(res.delta, $('#myFrozen'), false);
+
+  R.turn = 'ai';
+  renderGame();
+  beginTurn();
+}
+
+function doPlayerPass(){
+  if (!R || R.finished || R.turn !== 'player') return;
+  cancelTimer();
+  beep(220, 0.22, 'sawtooth', 0.045);
+  haptic('warning');
+  resolveRound(false, 'pass');
+}
+
+function aiAct(){
+  if (!R || R.finished || R.turn !== 'ai') return;
+
+  const decision = decideAI();
+
+  if (decision.action === 'pass'){
+    beep(300, 0.16, 'sine', 0.04);
+    resolveRound(true, 'ai_pass');
+    return;
+  }
+
+  const res = applyBid('ai', decision.amount);
+  if (!res){
+    resolveRound(true, 'ai_pass');
+    return;
+  }
+
+  beep(440, 0.085, 'triangle', 0.05);
+  beep(660, 0.05, 'sine', 0.02);
+
+  const card = $('#oppCard');
+  card.classList.add('flash');
+  setTimeout(()=>card.classList.remove('flash'), 500);
+
+  triggerFlash('rgba(255, 45, 149, 0.4)');
+  floatGain(res.delta, $('#oppFrozen'), false);
+
+  R.turn = 'player';
+  renderGame();
+  beginTurn();
+}
+
+function decideAI(){
+  const meta = AI_META[R.aiType];
+  const minBid = Math.ceil(R.currentBid * 1.1);
+  const maxTotal = R.aiFrozen + R.aiBalance;
+
+  if (maxTotal < minBid) return { action:'pass' };
+  if (minBid > maxTotal * meta.maxCommit) return { action:'pass' };
+  if (Math.random() < meta.passBias * 0.22) return { action:'pass' };
+
+  const headroom = maxTotal - minBid;
+  let frac = meta.push * (0.35 + Math.random() * 1.1);
+  if (R.aiType === 'maniac' && Math.random() < 0.13) frac = 1;
+
+  let bid = Math.ceil(minBid + headroom * frac);
+  bid = Math.min(maxTotal, Math.max(minBid, bid));
+  bid = Math.round(bid / 5) * 5;
+  if (bid < minBid) bid = minBid;
+  if (bid > maxTotal) bid = maxTotal;
+
+  if (R.aiType === 'cautious' && R.currentBid > R.ts * 5 && Math.random() < 0.55){
+    return { action:'pass' };
+  }
+
+  return { action:'bid', amount: bid };
+}
+
+function resolveRound(playerWon, reason){
+  if (!R || R.finished) return;
+  R.finished = true;
+  clearTimers();
+  setControlsEnabled(false);
+  setRingProgress(0);
+
+  const loserFrozen = playerWon ? R.aiFrozen : R.playerFrozen;
+  const winnerFrozen = playerWon ? R.playerFrozen : R.aiFrozen;
+  const winnerShare = Math.round(loserFrozen * 0.5);
+  const treasuryShare = loserFrozen - winnerShare;
+
+  state.treasury += treasuryShare;
+
+  let totalReturned = 0;
+  if (playerWon){
+    totalReturned = winnerFrozen + winnerShare;
+    state.balance = R.playerBalance + totalReturned;
+    triggerFlash('rgba(45, 255, 168, 0.6)');
+    setTimeout(() => triggerFlash('rgba(0, 229, 255, 0.5)'), 150);
+  } else {
+    state.balance = R.playerBalance;
+    triggerFlash('rgba(255, 59, 92, 0.5)');
+  }
+  save();
+
+  renderGame();
+  $('#gameBalance').textContent = fmt(state.balance);
+
+  if (playerWon){
+    beep(523, 0.13, 'sine', 0.05);
+    setTimeout(() => beep(659, 0.13, 'sine', 0.05), 95);
+    setTimeout(() => beep(784, 0.22, 'sine', 0.05), 190);
+    haptic('success');
+  } else {
+    beep(220, 0.3, 'sawtooth', 0.05);
+    setTimeout(() => beep(165, 0.38, 'sawtooth', 0.04), 110);
+    haptic('error');
+  }
+
+  const payload = { loserFrozen, winnerFrozen, winnerShare, treasuryShare, totalReturned };
+
+  timers.resolve = setTimeout(() => {
+    timers.resolve = null;
+    showResult(playerWon, reason, payload);
+  }, 620);
+}
+
+function reasonText(reason, playerWon){
+  switch(reason){
+    case 'pass': return 'Ты сдался и потерял замороженную ставку';
+    case 'timeout': return 'Время вышло — ставка сгорела';
+    case 'forfeit': return 'Ты покинул стол досрочно';
+    case 'ai_pass': return 'Соперник сдался — забирай трофей';
+    default: return playerWon ? 'Раунд за тобой' : 'Раунд проигран';
+  }
+}
+
+function animateNum(el, from, to, dur, signMode){
+  if (!el) return;
+  const start = performance.now();
+  function frame(now){
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const v = Math.round(from + (to - from) * eased);
+    el.textContent = signMode ? signed(v) : fmt(v);
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function showResult(playerWon, reason, d){
+  const title = $('#resTitle');
+  title.textContent = playerWon ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ';
+  title.className = 'res-title ' + (playerWon ? 'win' : 'lose');
+  $('#resSub').textContent = reasonText(reason, playerWon);
+
+  $('#bdLoss').textContent = '-0';
+  $('#bdWin').textContent = '+0';
+  $('#bdTreasury').textContent = '+0';
+  $('#bdWinDetail').textContent = 'Возврат ' + fmt(d.winnerFrozen) + ' + трофей ' + fmt(d.winnerShare);
+
+  $('#modal-result').classList.add('open');
+
+  animateNum($('#bdLoss'), 0, -d.loserFrozen, 780, true);
+  animateNum($('#bdWin'), 0, d.totalReturned, 780, true);
+  animateNum($('#bdTreasury'), 0, d.treasuryShare, 780, true);
+
+  const again = $('#againBtn');
+  const canPlay = state.balance >= state.tableSize;
+  again.disabled = !canPlay;
+  again.textContent = canPlay ? 'Ещё раунд' : 'Нужно пополнить';
+  renderLobby();
+}
+
+function closeResult(){
+  $('#modal-result').classList.remove('open');
+}
+
+function openDonateModal(){
+  const m = $('#modal-donate');
+  if (!m) return;
+  m.classList.add('open');
+  beep(600, 0.05, 'sine', 0.03);
+  haptic('light');
+}
+
+function closeDonateModal(){
+  const m = $('#modal-donate');
+  if (m) m.classList.remove('open');
+}
+
+/* EVENTS */
+function bindEvents(){
+  $$('#tableChips .chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.tableSize = Number(btn.dataset.ts);
+      save(); beep(520, 0.04, 'triangle', 0.03); haptic('light'); renderLobby();
+    });
+  });
+
+  $$('#aiList .ai-card').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.aiType = btn.dataset.ai;
+      save(); beep(600, 0.04, 'triangle', 0.03); haptic('light'); renderLobby();
+    });
+  });
+
+  $('#startBtn').addEventListener('click', () => {
+    if (state.balance < state.tableSize) return toast('Недостаточно PTS — пополни демо-баланс');
+    startRound();
+  });
+
+  $('#topupBtn').addEventListener('click', () => {
+    state.balance += 500; save(); beep(700, 0.1, 'sine', 0.05);
+    setTimeout(() => beep(950, 0.14, 'sine', 0.04), 90);
+    haptic('success'); renderLobby(); toast('+500 PTS зачислено на демо-баланс');
+  });
+
+  $('#quitBtn').addEventListener('click', () => {
+    if (R && !R.finished) {
+      if (R.turn === 'player') cancelTimer();
+      resolveRound(false, 'forfeit');
+    } else {
+      showScreen('lobby'); renderLobby();
+    }
+  });
+
+  $('#bidSlider').addEventListener('input', updatePreview);
+
+  $$('.quick').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!R || R.finished || R.turn !== 'player') return;
+      const slider = $('#bidSlider');
+      const min = Number(slider.min), max = Number(slider.max);
+      if (min > max) return;
+      const q = btn.dataset.q;
+      let v;
+      if (q === 'allin') v = max;
+      else if (q === 'x2') v = Math.ceil(R.currentBid * 2);
+      else v = Math.ceil(R.currentBid * (1 + Number(q) / 100));
+      
+      slider.value = clamp(v, min, max);
+      updatePreview(); beep(560, 0.045, 'triangle', 0.03); haptic('light');
+    });
+  });
+
+  $('#bidBtn').addEventListener('click', () => {
+    if (!R || R.finished || R.turn !== 'player') return;
+    const slider = $('#bidSlider');
+    const v = Number(slider.value), min = Number(slider.min), max = Number(slider.max);
+    if (min > max || v < min || v > max) return;
+    doPlayerBid(v);
+  });
+
+  $('#passBtn').addEventListener('click', doPlayerPass);
+
+  $('#againBtn').addEventListener('click', () => {
+    if (state.balance < state.tableSize) {
+      closeResult(); showScreen('lobby'); renderLobby();
+      return toast('Недостаточно PTS — пополни демо-баланс');
+    }
+    closeResult(); startRound();
+  });
+
+  $('#lobbyBtn').addEventListener('click', () => {
+    closeResult(); showScreen('lobby'); renderLobby();
+  });
+
+  // Donate Modal Events
+  if ($('#openDonateBtn')) $('#openDonateBtn').addEventListener('click', openDonateModal);
+  if ($('#openDonateBtnGame')) $('#openDonateBtnGame').addEventListener('click', openDonateModal);
+  if ($('#closeDonateBtn')) $('#closeDonateBtn').addEventListener('click', closeDonateModal);
+  if ($('#modal-donate')) {
+    $('#modal-donate').addEventListener('click', (e) => {
+      if (e.target === $('#modal-donate')) closeDonateModal();
+    });
+  }
+
+  // Souvenirs Events
+  $('#openSouvenirsBtn').addEventListener('click', () => {
+    renderSouvenirs();
+    $('#modal-souvenirs').classList.add('open');
+    beep(600, 0.05, 'sine', 0.03);
+  });
+  $('#closeSouvenirsBtn').addEventListener('click', () => {
+    $('#modal-souvenirs').classList.remove('open');
+  });
+}
+
+function init(){
+  applyTheme(state.souvenir);
+
+  const fg = $('#ringFg');
+  if (fg){
+    fg.style.strokeDasharray = RING_C + ' ' + RING_C;
+    fg.style.strokeDashoffset = '0';
+  }
+  setRingProgress(1);
+
+  bindEvents();
+  renderLobby();
+  showScreen('lobby');
+
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  let lastTouch = 0;
+  document.addEventListener('touchend', e => {
+    const now = Date.now();
+    if (now - lastTouch < 320) e.preventDefault();
+    lastTouch = now;
+  }, { passive:false });
+
+  const unlock = () => {
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch(e){}
+    document.removeEventListener('pointerdown', unlock);
+  };
+  document.addEventListener('pointerdown', unlock);
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+
+})();
+</script>
+</body>
+</html>
